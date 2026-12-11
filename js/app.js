@@ -9,7 +9,7 @@
     keys: { src: IMG + 'keys.png', w: 441, h: 195 },
     violin: { src: IMG + 'violin.png', w: 253, h: 273 },
     mic: { src: IMG + 'mic.png', w: 103, h: 262 },
-    stand: { src: IMG + 'stand.png', w: 174, h: 264 },
+    stand: { src: IMG + 'stand.png', w: 209, h: 433 },
     logo: { src: IMG + 'logo.png', w: 310, h: 326 }
   };
   var CONF = window.MANA_CONFIG || {};
@@ -39,12 +39,12 @@
   var ORDER = ['drums', 'bass', 'egtr', 'agtr', 'keys', 'violin', 'mic'];
   var HGT = { drums: 19.4, bass: 18, egtr: 18, agtr: 18, keys: 7, violin: 15, mic: 10.5 };
   Object.keys(TYPES).forEach(function (k) { TYPES[k].w = HGT[k] * SP[k].w / SP[k].h; TYPES[k].hw = TYPES[k].w / 2 * .9; });
-  var STH = 10, STW = STH * SP.stand.w / SP.stand.h;
+  var STH = 13.5, STW = STH * SP.stand.w / SP.stand.h;
   function sprH(t) { return TYPES[t].w * SP[t].h / SP[t].w; }
   /* accessories drawn beside an instrument: mic stand with boom (vox) and talkback wedge. Units: cqw (1% of stage width) */
   function accGeo(it) {
     var t = TYPES[it.type], H = sprH(it.type), A = it.x < .2 ? 1 : -1, out = [];
-    if (it.vox && t.vox !== false) out.push({ k: 'stand', dx: A * (t.hw + STW / 2 - 1), dy: H / 2 - STH / 2, w: STW, h: STH, flip: A > 0 ? -1 : 1 });
+    if (it.vox && t.vox !== false) out.push({ k: 'stand', dx: A * (t.hw + STW / 2 - 1), dy: it.type === 'keys' ? 0 : H / 2 - STH / 2, w: STW, h: STH, flip: A > 0 ? -1 : 1 });
     return out;
   }
   var SLOTS = {
@@ -409,8 +409,8 @@
     el.classList.toggle('sel', it.id === selId);
     el.querySelector('.spr').style.setProperty('--rot', (it.rot || 0) + 'deg');
     var lab = el.querySelector('.nlabel');
-    lab.innerHTML = esc(it.name || TYPES[it.type].short) + (it.tb ? '<span class="tbn">Talkback</span>' : ''); lab.classList.toggle('empty-name', !it.name);
-    el.querySelector('.badges').innerHTML = it.multi ? '<span class="bdg">MULTI</span>' : '';
+    lab.innerHTML = esc(it.name || TYPES[it.type].short) + (it.multi ? '<span class="bdg">MULTI</span>' : '') + (it.tb ? '<span class="tbn">Talkback</span>' : ''); lab.classList.toggle('empty-name', !it.name);
+    el.querySelector('.badges').innerHTML = '';
     var geo = accGeo(it), sig = JSON.stringify(geo.map(function (g) { return [g.k, g.dx, g.flip]; })), aw = el.querySelector('.accw');
     if (aw.dataset.sig !== sig) {
       aw.dataset.sig = sig;
@@ -649,22 +649,19 @@
       ctx.font = (it.name ? '700 ' : '500 ') + fsz + 'px ' + (it.name ? DISP : BODY);
       ctx.fillStyle = it.name ? '#141a3f' : '#5a638f';
       ctx.fillText(it.name || TYPES[it.type].short, cx, cy + h / 2 + sw * .004 + fsz * .88);
-      var yTb = cy + h / 2 + sw * .004 + fsz * .88 + sw * .019;
-      if (it.tb) {
-        var tf = Math.round(sw * .01204); ctx.font = '700 ' + tf + 'px ' + BODY; try { ctx.letterSpacing = Math.round(sw * .0012) + 'px'; } catch (e) {}
-        var tw = ctx.measureText('TALKBACK').width + sw * .0204, th = sw * .025, tx = cx - tw / 2, ty = yTb - tf * .95 - sw * .004;
-        ctx.fillStyle = 'rgba(120,90,230,.14)'; rr(ctx, tx, ty, tw, th, th / 2); ctx.fill(); ctx.strokeStyle = '#9a89e8'; ctx.lineWidth = Math.max(1.5, sw * .0013); ctx.stroke();
-        ctx.fillStyle = '#5a3fc0'; ctx.textAlign = 'center'; ctx.fillText('TALKBACK', cx + sw * .0006, ty + th / 2 + tf * .36);
+      var yTb = cy + h / 2 + sw * .004 + fsz * .88 + sw * .019, pc = 0;
+      function pill(txt, bgc, brc, fgc) {
+        var pf = Math.round(sw * .01204); ctx.font = '700 ' + pf + 'px ' + BODY; try { ctx.letterSpacing = Math.round(sw * .0012) + 'px'; } catch (e) {}
+        var pw = ctx.measureText(txt).width + sw * .0204, ph = sw * .025, px = cx - pw / 2, py = yTb - pf * .95 - sw * .004 + pc * sw * .028;
+        ctx.fillStyle = bgc; rr(ctx, px, py, pw, ph, ph / 2); ctx.fill(); ctx.strokeStyle = brc; ctx.lineWidth = Math.max(1.5, sw * .0013); ctx.stroke();
+        ctx.fillStyle = fgc; ctx.textAlign = 'center'; ctx.fillText(txt, cx + sw * .0006, py + ph / 2 + pf * .36);
         try { ctx.letterSpacing = '0px'; } catch (e) {}
+        pc++;
       }
+      if (it.multi) pill('MULTI', 'rgba(40,190,110,.18)', '#4cae7c', '#12703f');
+      if (it.tb) pill('TALKBACK', 'rgba(120,90,230,.14)', '#9a89e8', '#5a3fc0');
       var nl = (it.vc ? 'V' + (it.vl || '') : '') + (it.vc && it.mo ? '  ·  ' : '') + (it.mo ? 'M' + (it.mn || '') : '');
-      if (nl) { ctx.font = '700 ' + Math.round(sw * .0125) + 'px ' + BODY; ctx.fillStyle = '#2a3a9a'; ctx.fillText(nl, cx, cy + h / 2 + sw * .004 + fsz * .88 + sw * .019 + (it.tb ? sw * .026 : 0)); }
-      if (it.multi) {
-        var bf = Math.round(sw * .01204), bh = sw * .025; ctx.font = '700 ' + bf + 'px ' + BODY; try { ctx.letterSpacing = Math.round(sw * .0012) + 'px'; } catch (e) {}
-        var bw = ctx.measureText('MULTI').width + sw * .0204, bx = cx - bw / 2, by = cy - h / 2 - bh - sw * .004;
-        ctx.fillStyle = 'rgba(40,190,110,.18)'; rr(ctx, bx, by, bw, bh, bh / 2); ctx.fill(); ctx.strokeStyle = '#4cae7c'; ctx.lineWidth = Math.max(1.5, sw * .0013); ctx.stroke();
-        ctx.fillStyle = '#12703f'; ctx.textAlign = 'center'; ctx.fillText('MULTI', bx + bw / 2, by + bh / 2 + bf * .35); try { ctx.letterSpacing = '0px'; } catch (e) {}
-      }
+      if (nl) { ctx.font = '700 ' + Math.round(sw * .0125) + 'px ' + BODY; ctx.fillStyle = '#2a3a9a'; ctx.textAlign = 'center'; ctx.fillText(nl, cx, cy + h / 2 + sw * .004 + fsz * .88 + sw * .019 + pc * sw * .028); }
     });
     /* footer */
     ctx.textAlign = 'left';
