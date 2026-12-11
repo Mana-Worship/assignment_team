@@ -6,7 +6,7 @@
 <title>Maná Assignment Team</title>
 <meta name="description" content="Alineación del equipo de alabanza Maná Worship Music">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=20261210n">
 </head>
 <body>
 <div class="app">
@@ -19,23 +19,21 @@
         </div>
         <nav class="tabs" aria-label="Servicios">
           <div class="tablist" id="tabs" role="tablist"></div>
-          <div class="addwrap" data-admin hidden>
-            <button id="addService" class="adminbtn" style="padding:8px 14px" aria-haspopup="true" aria-expanded="false">+ Servicio</button>
-            <div class="menu" id="addMenu" hidden>
-              <button data-preset="thu">Noches del Espíritu Santo<small>Jueves por la noche</small></button>
-              <button data-preset="weekend">Fin de semana<small>Servicio de sábado o domingo</small></button>
-              <button data-preset="custom">Otro servicio<small>Escribe el nombre que quieras</small></button>
-            </div>
-          </div>
         </nav>
         <div class="top-actions">
           <span class="sync" id="sync" data-s="connecting"><i></i><span id="syncTxt">Conectando…</span></span>
           <button id="themeBtn" class="adminbtn iconbtn" type="button" aria-label="Cambiar tema"></button>
+          <button id="saveBtn" class="btn primary savebtn" data-admin hidden type="button">Salvado</button>
           <button id="adminBtn" class="adminbtn" type="button"></button>
         </div>
       </header>
 
       <div class="dev-body">
+        <section class="datebar" aria-label="Fechas">
+          <div class="dates" id="dates"></div>
+          <div class="adddate" data-admin hidden><label class="sr" for="newDate">Nueva fecha</label><input id="newDate" class="field" type="date"><button id="addDate" class="btn" type="button">+ Fecha</button></div>
+        </section>
+
         <section class="svc-head" aria-label="Servicio actual">
           <div class="svc-fields">
             <label class="sr" for="svcName">Nombre del servicio</label>
@@ -97,7 +95,7 @@
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="js/config.js"></script>
-<script src="js/app.js"></script>
+<script src="js/config.js?v=20261210n"></script>
+<script src="js/app.js?v=20261210n"></script>
 </body>
 </html>

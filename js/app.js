@@ -58,14 +58,16 @@
   function fmtISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function nextWeekday(dow) { var d = new Date(); d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7)); return fmtISO(d); }
   function mk(type, name, x, y, extra) { return Object.assign({ id: uid(), type: type, name: name, x: x, y: y, multi: false, tb: false, vox: false, rot: 0 }, extra || {}); }
+  var GROUPS = { thu: 'Noches del Espíritu Santo', wknd: 'Fin de semana' }, GORDER = ['thu', 'wknd'];
+  function digits(v) { return String(v == null ? '' : v).replace(/[.,]/g, '').slice(0, 3); }
   function seed() {
     return [
-      { id: 's1', name: 'Noches del Espíritu Santo', date: nextWeekday(4), items: [
+      { id: 's1', group: 'thu', name: 'Noches del Espíritu Santo', date: nextWeekday(4), items: [
         mk('drums', 'Fher', .13, .34), mk('bass', 'Dannie', .35, .50, { tb: true, vox: true }),
         mk('mic', 'Fiorella', .52, .70), mk('mic', 'Morris', .63, .70), mk('mic', 'Emily', .74, .70),
         mk('keys', 'Brandy', .80, .27, { tb: true, vox: true }), mk('violin', 'Caro', .91, .58, { multi: true })
       ] },
-      { id: 's2', name: 'Fin de semana', date: '', items: [] }
+      { id: 's2', group: 'wknd', name: 'Fin de semana', date: nextWeekday(6), items: [] }
     ];
   }
   function normalize(list) {
@@ -73,18 +75,25 @@
     (Array.isArray(list) ? list : Object.keys(list || {}).map(function (k) { return list[k]; })).forEach(function (v) {
       if (!v) return;
       var items = Array.isArray(v.items) ? v.items : Object.keys(v.items || {}).map(function (k) { return v.items[k]; });
-      out.push({ id: v.id || uid(), name: v.name || '', date: v.date || '', items: items.filter(function (i) { return i && TYPES[i.type]; }).map(function (i) {
-        return { id: i.id || uid(), type: i.type, name: i.name || '', x: clamp(+i.x || .5, .05, .95), y: clamp(+i.y || .5, .1, .86), multi: !!i.multi, tb: !!i.tb, vox: !!i.vox, rot: clamp(+i.rot || 0, -180, 180) };
+      var grp = GROUPS[v.group] ? v.group : (/fin|semana|s[aá]bado|domingo/i.test(v.name || '') ? 'wknd' : 'thu');
+      out.push({ id: v.id || uid(), group: grp, name: GROUPS[grp], date: v.date || '', items: items.filter(function (i) { return i && TYPES[i.type]; }).map(function (i) {
+        return { id: i.id || uid(), type: i.type, name: i.name || '', x: clamp(+i.x || .5, .05, .95), y: clamp(+i.y || .5, .1, .86), multi: !!i.multi, tb: !!i.tb, vox: !!i.vox, rot: clamp(+i.rot || 0, -180, 180), vc: !!i.vc, vl: digits(i.vl), mo: !!i.mo, mn: digits(i.mn) };
       }) });
     });
+    GORDER.forEach(function (g) { if (!out.some(function (v) { return v.group === g; })) out.push({ id: uid(), group: g, name: GROUPS[g], date: '', items: [] }); });
     return out;
   }
   var services, activeId, selId = null, isAdmin = false, dirty = false, cloud = null, lastWrite = 0, pendingRemote = null;
   try { var raw = localStorage.getItem(LOCAL_KEY); if (raw) services = normalize(JSON.parse(raw).services); } catch (e) {}
   if (!services || !services.length) services = seed();
-  activeId = services[0].id;
+  pickInitial();
   try { if (sessionStorage.getItem(SESSION_KEY) === '1') isAdmin = true; } catch (e) {}
 
+  function byGroup(g) { return services.filter(function (v) { return v.group === g; }).sort(function (a, b) { return (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : 0; }); }
+  function upcoming(list) { var t = fmtISO(new Date()); return list.filter(function (v) { return v.date && v.date >= t; })[0] || list[0]; }
+  function pickInitial() { var t = fmtISO(new Date()); var all = services.filter(function (v) { return v.date && v.date >= t; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }); activeId = (all[0] || services[0]).id; }
+  function addDays(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return fmtISO(d); }
+  function chipLabel(iso) { if (!iso) return 'Sin fecha'; var d = new Date(iso + 'T12:00:00'); if (isNaN(d)) return 'Sin fecha'; var s = d.toLocaleDateString('es-CR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
   function cur() { return services.filter(function (v) { return v.id === activeId; })[0] || services[0]; }
   function selItem() { return cur().items.filter(function (i) { return i.id === selId; })[0] || null; }
   function count(type) { return cur().items.filter(function (i) { return i.type === type; }).length; }
@@ -96,21 +105,29 @@
     var t = { connecting: 'Conectando…', live: 'En vivo', local: 'Solo en este dispositivo', error: 'Sin conexión' }[s];
     $('sync').dataset.s = s; $('syncTxt').textContent = t;
   }
-  function save() {
-    clearTimeout(saveT);
-    saveT = setTimeout(function () { try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ services: services })); } catch (e) {} }, 150);
-    if (isAdmin) { dirty = true; pushCloud(); }
+  function writeLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ services: services })); } catch (e) {} }
+  function save() { if (isAdmin) { dirty = true; updateSaveUI(); } else writeLocal(); }
+  function updateSaveUI() {
+    ['saveBtn', 'saveBtn2'].forEach(function (id) {
+      var b = $(id); if (!b) return;
+      b.textContent = dirty ? 'Salvar' : 'Salvado'; b.classList.toggle('dirty', dirty); b.setAttribute('aria-label', dirty ? 'Salvar los cambios' : 'Todos los cambios están salvados');
+    });
   }
   function pushCloud() {
-    if (!cloud) return;
-    clearTimeout(cloudT);
-    cloudT = setTimeout(function () {
-      lastWrite = Date.now();
-      cloud.set(cloud.ref, { services: services, updatedAt: lastWrite })
-        .then(function () { setSync('live'); })
-        .catch(function () { setSync('error'); toast('No se pudo guardar en la nube. Intenta de nuevo.'); });
-    }, 450);
+    if (!cloud) return Promise.resolve(false);
+    lastWrite = Date.now();
+    return cloud.set(cloud.ref, { services: services, updatedAt: lastWrite }).then(function () { setSync('live'); return true; }).catch(function () { setSync('error'); return false; });
   }
+  function commit() {
+    if (!isAdmin) return;
+    writeLocal(); dirty = false; updateSaveUI();
+    if (!cloud) { toast('Salvado en este dispositivo'); return; }
+    pushCloud().then(function (ok) {
+      if (ok) toast('Cambios salvados');
+      else { dirty = true; updateSaveUI(); toast('No se pudo salvar en la nube. Intenta de nuevo.'); }
+    });
+  }
+  window.addEventListener('beforeunload', function (e) { if (isAdmin && dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- admin mode ---------- */
   var LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -119,8 +136,7 @@
     document.querySelectorAll('[data-admin]').forEach(function (el) { el.hidden = !isAdmin; });
     var b = $('adminBtn'); b.classList.toggle('on', isAdmin);
     b.innerHTML = isAdmin ? OPEN + '<span>Admin · Salir</span>' : LOCK + '<span>Admin</span>';
-    $('svcName').readOnly = !isAdmin; $('svcDate').disabled = !isAdmin;
-    $('svcName').placeholder = isAdmin ? 'Nombre del servicio' : '';
+    $('svcName').readOnly = true; $('svcDate').disabled = !isAdmin; updateSaveUI();
     stage.classList.toggle('ro', !isAdmin);
     $('svcDate').style.display = (!isAdmin && !cur().date) ? 'none' : '';
   }
@@ -148,12 +164,17 @@
   }
   
   function lockAdmin() {
-    isAdmin = false; dirty = false; try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
-    applyMode(); renderAll(); toast('Modo admin cerrado. Ahora es solo lectura.');
+    if (dirty) { try { var rw = localStorage.getItem(LOCAL_KEY); if (rw) { services = normalize(JSON.parse(rw).services); if (!services.some(function (v) { return v.id === activeId; })) pickInitial(); } } catch (e) {} }
+    isAdmin = false; dirty = false; selId = null; try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    applyMode(); renderAll();
     if (pendingRemote) { var r = pendingRemote; pendingRemote = null; applyRemote(r); }
   }
+  var discardArmed = false;
   $('adminBtn').addEventListener('click', function () {
-    if (isAdmin) { lockAdmin(); return; }
+    if (isAdmin) {
+      if (dirty && !discardArmed) { discardArmed = true; setTimeout(function () { discardArmed = false; }, 5000); toast('Tienes cambios sin salvar. Toca Salvar, o toca Salir otra vez para descartarlos.'); return; }
+      discardArmed = false; lockAdmin(); return;
+    }
     $('adminPass').value = ''; $('adminPass').type = 'password'; $('pwEye').classList.remove('on'); $('authErr').textContent = ''; $('authModal').hidden = false;
     setTimeout(function () { $('adminPass').focus(); }, 40);
   });
@@ -167,7 +188,7 @@
     e.preventDefault();
     if (sha256($('adminPass').value) === ADMIN_HASH) {
       isAdmin = true; try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (x) {}
-      $('authModal').hidden = true; applyMode(); renderAll(); toast('Modo admin activo');
+      $('authModal').hidden = true; applyMode(); renderAll();
     } else { $('authErr').textContent = 'Clave incorrecta'; $('adminPass').select(); }
   });
 
@@ -175,7 +196,7 @@
   function applyRemote(val) {
     services = normalize(val.services);
     if (!services.length) services = seed();
-    if (!services.some(function (v) { return v.id === activeId; })) activeId = services[0].id;
+    if (!services.some(function (v) { return v.id === activeId; })) pickInitial();
     if (selId && !selItem()) selId = null;
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ services: services })); } catch (e) {}
     renderAll();
@@ -201,38 +222,76 @@
 
   /* ---------- tabs & header ---------- */
   var tabsEl = $('tabs');
+  var tabInd = document.createElement('span'); tabInd.className = 'tab-ind'; tabInd.setAttribute('aria-hidden', 'true');
+  function moveInd(btn) {
+    tabsEl.querySelectorAll('.tab').forEach(function (t) { t.setAttribute('aria-selected', String(t === btn)); });
+    tabInd.style.left = btn.offsetLeft + 'px'; tabInd.style.width = btn.offsetWidth + 'px';
+  }
+  function placeInd() {
+    var sel = tabsEl.querySelector('.tab[aria-selected="true"]'); if (!sel) return;
+    tabInd.style.left = sel.offsetLeft + 'px'; tabInd.style.width = sel.offsetWidth + 'px';
+    if (!tabInd.classList.contains('ready')) requestAnimationFrame(function () { requestAnimationFrame(function () { tabInd.classList.add('ready'); }); });
+  }
+  window.addEventListener('resize', placeInd);
+  var swapT = null;
+  function swapView(dir, fn) {
+    var root = document.querySelector('.dev-body');
+    if (!root || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { fn(); return; }
+    clearTimeout(swapT); root.style.setProperty('--dx', (dir * 90) + 'px'); root.classList.remove('swap-in'); root.classList.add('swap-out');
+    swapT = setTimeout(function () {
+      fn(); root.classList.remove('swap-out'); void root.offsetWidth; root.style.setProperty('--dx', (dir * -90) + 'px'); root.classList.add('swap-in');
+      swapT = setTimeout(function () { root.classList.remove('swap-in'); }, 520);
+    }, 230);
+  }
   function renderTabs() {
     tabsEl.innerHTML = '';
-    services.forEach(function (v) {
+    var cg = cur().group;
+    GORDER.forEach(function (g) {
       var b = document.createElement('button');
-      b.className = 'tab'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', v.id === activeId);
-      b.textContent = v.name || 'Sin nombre';
-      b.onclick = function () { activeId = v.id; selId = null; renderAll(); };
+      b.className = 'tab'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', g === cg);
+      b.textContent = GROUPS[g];
+      b.onclick = function () { var l = byGroup(g); if (!l.length || g === cg) return; moveInd(b); var dir = GORDER.indexOf(g) > GORDER.indexOf(cg) ? 1 : -1; swapView(dir, function () { activeId = upcoming(l).id; selId = null; renderAll(); }); };
       tabsEl.appendChild(b);
     });
+    tabsEl.appendChild(tabInd);
+    placeInd();
+    renderDates();
+  }
+  function renderDates() {
+    var el = $('dates'), cg = cur().group, list = byGroup(cg);
+    el.innerHTML = '';
+    list.forEach(function (v) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'dchip'; b.setAttribute('aria-pressed', v.id === activeId);
+      b.textContent = chipLabel(v.date);
+      b.onclick = function () { if (v.id === activeId) return; var dir = (v.date || '9') > (cur().date || '9') ? 1 : -1; swapView(dir, function () { activeId = v.id; selId = null; renderAll(); }); };
+      el.appendChild(b);
+    });
+    var last = list.filter(function (v) { return v.date; }).pop();
+    $('newDate').value = last ? addDays(last.date, 7) : nextWeekday(cg === 'thu' ? 4 : 6);
   }
   function renderHeader() {
     var v = cur();
     $('svcName').value = v.name; $('svcDate').value = v.date || '';
-    $('delBtn').disabled = services.length < 2;
+    $('delBtn').disabled = byGroup(v.group).length < 2;
   }
-  $('svcName').addEventListener('input', function (e) { if (!isAdmin) return; cur().name = e.target.value; renderTabs(); save(); });
-  $('svcDate').addEventListener('input', function (e) { if (!isAdmin) return; cur().date = e.target.value; save(); });
-  var menu = $('addMenu');
-  $('addService').addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; $('addService').setAttribute('aria-expanded', String(!menu.hidden)); });
-  document.addEventListener('click', function () { menu.hidden = true; $('addService').setAttribute('aria-expanded', 'false'); });
-  menu.addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-preset]'); if (!b || !isAdmin) return;
-    var p = b.dataset.preset;
-    var svc = { id: uid(), items: [], name: p === 'thu' ? 'Noches del Espíritu Santo' : p === 'weekend' ? 'Fin de semana' : 'Nuevo servicio', date: p === 'thu' ? nextWeekday(4) : '' };
+  $('svcDate').addEventListener('input', function (e) { if (!isAdmin) return; cur().date = e.target.value; renderDates(); save(); });
+  $('saveBtn').addEventListener('click', commit);
+  $('addDate').addEventListener('click', function () {
+    if (!isAdmin) return;
+    var d = $('newDate').value, g = cur().group;
+    if (!d) { toast('Elige la fecha primero.'); $('newDate').focus(); return; }
+    var ex = byGroup(g).filter(function (v) { return v.date === d; })[0];
+    if (ex) { activeId = ex.id; selId = null; renderAll(); toast('Esa fecha ya existe. Te muestro su alineación.'); return; }
+    var svc = { id: uid(), group: g, name: GROUPS[g], date: d, items: [] };
     services.push(svc); activeId = svc.id; selId = null; renderAll(); save();
-    if (p === 'custom') { $('svcName').focus(); $('svcName').select(); }
+    toast('Fecha agregada. Arma la alineación y toca Salvar.');
   });
   $('dupBtn').addEventListener('click', function () {
     if (!isAdmin) return;
-    var v = cur();
-    var copy = { id: uid(), name: v.name + ' (copia)', date: v.date, items: v.items.map(function (i) { return Object.assign({}, i, { id: uid() }); }) };
-    services.push(copy); activeId = copy.id; selId = null; renderAll(); save(); toast('Servicio duplicado');
+    var v = cur(), nd = v.date ? addDays(v.date, 7) : '';
+    var copy = { id: uid(), group: v.group, name: v.name, date: nd, items: v.items.map(function (i) { return Object.assign({}, i, { id: uid() }); }) };
+    services.push(copy); activeId = copy.id; selId = null; renderAll(); save(); toast('Duplicado' + (nd ? ' para ' + chipLabel(nd) : '') + '. Cambia la fecha si hace falta.');
   });
   var delArmed = null;
   $('delBtn').addEventListener('click', function () {
@@ -240,8 +299,8 @@
     var b = $('delBtn');
     if (!delArmed) { b.textContent = 'Confirmar eliminar'; b.classList.add('armed'); delArmed = setTimeout(resetDel, 3500); return; }
     resetDel();
-    var id = activeId; services = services.filter(function (v) { return v.id !== id; });
-    activeId = services[0].id; selId = null; renderAll(); save();
+    var id = activeId, g = cur().group; services = services.filter(function (v) { return v.id !== id; });
+    activeId = upcoming(byGroup(g)).id; selId = null; renderAll(); save();
   });
   function resetDel() { clearTimeout(delArmed); delArmed = null; var b = $('delBtn'); b.textContent = 'Eliminar'; b.classList.remove('armed'); }
 
@@ -255,8 +314,10 @@
       b.innerHTML = bubble(t) + '<span class="pl">' + TYPES[t].label + '</span>' + (TYPES[t].max ? '<span class="cnt"></span>' : '');
       palEl.appendChild(b);
     });
+    saveBtn2 = document.createElement('button'); saveBtn2.type = 'button'; saveBtn2.id = 'saveBtn2'; saveBtn2.className = 'btn primary savebtn2'; palEl.appendChild(saveBtn2); saveBtn2.addEventListener('click', commit); updateSaveUI();
     palEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
+  var saveBtn2 = null;
   function updatePalette() {
     var n = count('mic'), full = n >= TYPES.mic.max, b = palEl.querySelector('[data-type="mic"]');
     b.disabled = full; b.querySelector('.cnt').textContent = n + '/' + TYPES.mic.max; b.title = full ? 'Máximo 5 micrófonos' : '';
@@ -401,7 +462,20 @@
     if (!fabRm) { fabRm = document.createElement('button'); fabRm.type = 'button'; fabRm.id = 'fabRm'; fabRm.className = 'btn danger fab-rm'; fabRm.textContent = 'Quitar del escenario'; fabRm.addEventListener('click', function () { if (selId) removeItem(selId); }); document.body.appendChild(fabRm); }
     fabRm.hidden = !(isAdmin && selItem());
   }
-  function renderInspector() { renderInspector0(); updateFab(); }
+  function numRow(label, note, swId, inId, on, ph, aria) {
+    return '<div class="switch-row has-num"><div><b>' + label + '</b><small>' + note + '</small></div><div class="sw-right"><input id="' + inId + '" class="num-in" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="' + ph + '" aria-label="' + aria + '" autocomplete="off"><button id="' + swId + '" class="switch" type="button" role="switch" aria-label="' + label + '" aria-checked="' + !!on + '"></button></div></div>';
+  }
+  function wireNum(it, swId, inId, fOn, fNum) {
+    var sw = $(swId), inp = $(inId); inp.value = it[fNum] || '';
+    sw.addEventListener('click', function () { it[fOn] = !it[fOn]; renderLineup(); renderInspector(); save(); });
+    inp.addEventListener('input', function () {
+      it[fNum] = digits(inp.value); inp.value = it[fNum];
+      if (it[fNum] && !it[fOn]) { it[fOn] = true; sw.setAttribute('aria-checked', 'true'); }
+      renderLineup(); save();
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); });
+  }
+  function renderInspector() { renderInspector0(); }
   function renderInspector0() {
     var it = selItem();
     if (!it) {
@@ -411,8 +485,8 @@
     var t = TYPES[it.type];
     if (!isAdmin) {
       insp.innerHTML = '<div class="card-h">Detalle</div><div class="insp-top">' + bubble(it.type) + '<div><b>' + esc(t.label) + '</b></div></div>' +
-        '<div class="ro-name">' + esc(it.name || 'Sin nombre') + '</div>' +
-        '<div class="chips">' + (t.vox === false ? '' : '<span class="chip' + (it.vox ? '' : ' off') + '">Micrófono' + (it.vox ? '' : ': no') + '</span>') + '<span class="chip' + (it.multi ? '' : ' off') + '">Multitrack' + (it.multi ? '' : ': no') + '</span><span class="chip tb' + (it.tb ? '' : ' off') + '">Talkback' + (it.tb ? '' : ': no') + '</span></div>';
+        '<div class="ro-name">' + esc(it.name || 'Sin nombre') + (it.mo && it.mn ? '<span class="nb mon">Monitor ' + esc(it.mn) + '</span>' : '') + (it.vc && it.vl ? '<span class="nb voz">Voz ' + esc(it.vl) + '</span>' : '') + '</div>' +
+        '<div class="chips">' + (t.vox === false ? '' : '<span class="chip' + (it.vox ? '' : ' off') + '">Micrófono' + (it.vox ? '' : ': no') + '</span>') + '<span class="chip' + (it.multi ? '' : ' off') + '">Multitrack' + (it.multi ? '' : ': no') + '</span><span class="chip tb' + (it.tb ? '' : ' off') + '">Talkback' + (it.tb ? '' : ': no') + '</span><span class="chip num' + (it.vc ? '' : ' off') + '">Voz' + (it.vc ? (it.vl ? ' · línea ' + esc(it.vl) : '') : ': no') + '</span><span class="chip num' + (it.mo ? '' : ' off') + '">Monitor' + (it.mo ? (it.mn ? ' · ' + esc(it.mn) : '') : ': no') + '</span></div>';
       return;
     }
     var other = cur().items.filter(function (i) { return i.multi && i.id !== it.id; })[0];
@@ -423,6 +497,8 @@
       '<div><label class="lbl" for="nameIn">Nombre de la persona</label><input id="nameIn" class="field" maxlength="18" placeholder="Ej. Fiorella" autocomplete="off"></div>' +
       '<div><label class="lbl" for="rotIn">Girar icono <b id="rotVal"></b></label><div class="rot-row"><button type="button" class="btn" id="rotL" aria-label="Girar a la izquierda">&#8634; 15°</button><input id="rotIn" type="range" min="-180" max="180" step="5" aria-label="Giro del icono"><button type="button" class="btn" id="rotR" aria-label="Girar a la derecha">15° &#8635;</button></div></div>' + (t.vox === false ? '' : '<div class="switch-row"><div><b>Microphone</b><small>Agrega un micrófono con pedestal y brazo, para quien también canta.</small></div><button id="swVox" class="switch" type="button" role="switch" aria-label="Microphone" aria-checked="' + it.vox + '"></button></div>') + '<div class="switch-row"><div><b>Multitrack</b><small>' + esc(multiNote) + '</small></div><button id="swMulti" class="switch" type="button" role="switch" aria-label="Multitrack" aria-checked="' + it.multi + '"' + (t.multi ? '' : ' disabled') + '></button></div>' +
       '<div class="switch-row"><div><b>Talkback</b><small>Quien tiene el talkback en este puesto.</small></div><button id="swTb" class="switch" type="button" role="switch" aria-label="Talkback" aria-checked="' + it.tb + '"></button></div>' +
+      numRow('Voz', 'Canta en este puesto. Escribe su línea.', 'swVc', 'vlIn', it.vc, 'Línea', 'Número de línea de voz') +
+      numRow('Monitor', 'Usa monitor. Escribe el número.', 'swMo', 'mnIn', it.mo, 'Monitor', 'Número de monitor') +
       '<button id="rmBtn" type="button" class="btn danger wide">Quitar del escenario</button>';
     var inp = $('nameIn'); inp.value = it.name;
     inp.addEventListener('input', function () { it.name = inp.value; var n = nodeFor(it.id); if (n) setNode(n, it); renderLineup(); save(); });
@@ -439,6 +515,7 @@
     $('rotL').addEventListener('click', function () { setRot((it.rot || 0) - 15); });
     $('rotR').addEventListener('click', function () { setRot((it.rot || 0) + 15); });
     var sv = $('swVox'); if (sv) sv.addEventListener('click', function () { it.vox = !it.vox; refreshNodes(); renderLineup(); renderInspector(); save(); });
+    wireNum(it, 'swVc', 'vlIn', 'vc', 'vl'); wireNum(it, 'swMo', 'mnIn', 'mo', 'mn');
     $('rmBtn').addEventListener('click', function () { removeItem(it.id); });
   }
   function renderLineup() {
@@ -448,11 +525,12 @@
     if (!items.length) el.innerHTML = '<p class="muted">Todavía no hay instrumentos en este servicio.</p>';
     else el.innerHTML = items.map(function (i) {
       return '<button type="button" class="lrow' + (i.id === selId ? ' sel' : '') + '" data-id="' + i.id + '">' + bubble(i.type) +
-        '<span class="who"><b class="' + (i.name ? '' : 'none') + '">' + esc(i.name || 'Sin nombre') + '</b><span>' + esc(TYPES[i.type].label) + '</span></span>' +
+        '<span class="who"><b class="' + (i.name ? '' : 'none') + '">' + esc(i.name || 'Sin nombre') + '</b><span>' + esc(TYPES[i.type].label) + '</span>' + ((i.vc || i.mo) ? '<span class="nums">' + (i.vc ? '<span class="np voz">Voz' + (i.vl ? ': <b>' + esc(i.vl) + '</b>' : '') + '</span>' : '') + (i.mo ? '<span class="np mon">Monitor' + (i.mn ? ': <b>' + esc(i.mn) + '</b>' : '') + '</span>' : '') + '</span>' : '') + '</span>' +
         (i.vox && TYPES[i.type].vox !== false ? '<span class="tag">MIC</span>' : '') + (i.multi ? '<span class="tag">MULTI</span>' : '') + (i.tb ? '<span class="tag tb">TB</span>' : '') + '</button>';
     }).join('');
     var multi = cur().items.filter(function (i) { return i.multi; })[0], tbs = cur().items.filter(function (i) { return i.tb; });
-    $('roles').innerHTML = '<div><b>Multitrack:</b> ' + (multi ? esc(who(multi)) : 'sin asignar') + '</div><div><b>Talkback:</b> ' + (tbs.length ? tbs.map(function (i) { return esc(who(i)); }).join(', ') : 'sin asignar') + '</div>';
+    var voz = cur().items.filter(function (i) { return i.vc; }), mons = cur().items.filter(function (i) { return i.mo; });
+    $('roles').innerHTML = '<div><b>Multitrack:</b> ' + (multi ? esc(who(multi)) : 'sin asignar') + '</div><div><b>Talkback:</b> ' + (tbs.length ? tbs.map(function (i) { return esc(who(i)); }).join(', ') : 'sin asignar') + '</div>' + (voz.length ? '<div><b>Voz:</b> ' + voz.map(function (i) { return esc(who(i) + (i.vl ? ' · L' + i.vl : '')); }).join(', ') + '</div>' : '') + (mons.length ? '<div><b>Monitor:</b> ' + mons.map(function (i) { return esc(who(i) + (i.mn ? ' · ' + i.mn : '')); }).join(', ') + '</div>' : '');
   }
   $('lineup').addEventListener('click', function (e) { var r = e.target.closest('.lrow'); if (r) select(r.dataset.id); });
 
@@ -491,6 +569,9 @@
     var lines = [];
     if (multi) lines.push(['Multitrack', who(multi)]);
     if (tbs.length) lines.push(['Talkback', tbs.map(who).join(', ')]);
+    var vz = svc.items.filter(function (i) { return i.vc; }), mn = svc.items.filter(function (i) { return i.mo; });
+    if (vz.length) lines.push(['Voz', vz.map(function (i) { return who(i) + (i.vl ? ' · L' + i.vl : ''); }).join(', ')]);
+    if (mn.length) lines.push(['Monitor', mn.map(function (i) { return who(i) + (i.mn ? ' · ' + i.mn : ''); }).join(', ')]);
     var footH = lines.length ? 50 + lines.length * 58 : 44;
     var H = hdr + gap + sh + footH;
     var cvs = document.createElement('canvas'); cvs.width = W; cvs.height = H;
@@ -551,13 +632,21 @@
       ctx.font = (it.name ? '700 ' : '500 ') + fsz + 'px ' + (it.name ? DISP : BODY);
       ctx.fillStyle = it.name ? '#141a3f' : '#5a638f';
       ctx.fillText(it.name || TYPES[it.type].short, cx, cy + h / 2 + sw * .004 + fsz * .88);
-      if (it.tb) { ctx.font = '700 ' + Math.round(sw * .0125) + 'px ' + BODY; ctx.fillStyle = '#5a638f'; ctx.fillText('TALKBACK', cx, cy + h / 2 + sw * .004 + fsz * .88 + sw * .019); }
+      var yTb = cy + h / 2 + sw * .004 + fsz * .88 + sw * .019;
+      if (it.tb) {
+        var tf = Math.round(sw * .01204); ctx.font = '700 ' + tf + 'px ' + BODY; try { ctx.letterSpacing = Math.round(sw * .0012) + 'px'; } catch (e) {}
+        var tw = ctx.measureText('TALKBACK').width + sw * .0204, th = sw * .025, tx = cx - tw / 2, ty = yTb - tf * .95 - sw * .004;
+        ctx.fillStyle = 'rgba(120,90,230,.14)'; rr(ctx, tx, ty, tw, th, th / 2); ctx.fill(); ctx.strokeStyle = '#9a89e8'; ctx.lineWidth = Math.max(1.5, sw * .0013); ctx.stroke();
+        ctx.fillStyle = '#5a3fc0'; ctx.textAlign = 'center'; ctx.fillText('TALKBACK', cx + sw * .0006, ty + th / 2 + tf * .36);
+        try { ctx.letterSpacing = '0px'; } catch (e) {}
+      }
+      var nl = (it.vc ? 'V' + (it.vl || '') : '') + (it.vc && it.mo ? '  ·  ' : '') + (it.mo ? 'M' + (it.mn || '') : '');
+      if (nl) { ctx.font = '700 ' + Math.round(sw * .0125) + 'px ' + BODY; ctx.fillStyle = '#2a3a9a'; ctx.fillText(nl, cx, cy + h / 2 + sw * .004 + fsz * .88 + sw * .019 + (it.tb ? sw * .026 : 0)); }
       if (it.multi) {
-        var bf = Math.round(sw * .017), bh = sw * .0335; ctx.font = '700 ' + bf + 'px ' + BODY;
-        var bw = ctx.measureText('MULTI').width + sw * .0026 * 5 + sw * .026, bx = cx - bw / 2, by = cy - h / 2 - bh - sw * .004;
-        var bgd = ctx.createLinearGradient(0, by, 0, by + bh); bgd.addColorStop(0, '#3f52b8'); bgd.addColorStop(1, '#1f2a70');
-        ctx.fillStyle = bgd; rr(ctx, bx, by, bw, bh, bh / 2); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('MULTI', bx + bw / 2, by + bh / 2 + bf * .35);
+        var bf = Math.round(sw * .01204), bh = sw * .025; ctx.font = '700 ' + bf + 'px ' + BODY; try { ctx.letterSpacing = Math.round(sw * .0012) + 'px'; } catch (e) {}
+        var bw = ctx.measureText('MULTI').width + sw * .0204, bx = cx - bw / 2, by = cy - h / 2 - bh - sw * .004;
+        ctx.fillStyle = 'rgba(40,190,110,.18)'; rr(ctx, bx, by, bw, bh, bh / 2); ctx.fill(); ctx.strokeStyle = '#4cae7c'; ctx.lineWidth = Math.max(1.5, sw * .0013); ctx.stroke();
+        ctx.fillStyle = '#12703f'; ctx.textAlign = 'center'; ctx.fillText('MULTI', bx + bw / 2, by + bh / 2 + bf * .35); try { ctx.letterSpacing = '0px'; } catch (e) {}
       }
     });
     /* footer */
