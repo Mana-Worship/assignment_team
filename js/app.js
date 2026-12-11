@@ -220,6 +220,23 @@
     }).catch(function () { setSync('local'); });
   }
 
+  /* ---------- auto-update: reload when a newer version of the page is published ---------- */
+  (function () {
+    if (!/^https?:$/.test(location.protocol)) return;
+    var mine = (document.querySelector('script[src*="app.js"]') || {}).src || '';
+    mine = (mine.match(/[?&]v=([^&]+)/) || [])[1] || '';
+    function check() {
+      if (!mine || document.hidden || (isAdmin && dirty)) return;
+      fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+        var m = t.match(/app\.js\?v=([A-Za-z0-9]+)/);
+        if (m && m[1] !== mine && !(isAdmin && dirty)) location.reload();
+      }).catch(function () {});
+    }
+    setInterval(check, 45000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('focus', check);
+  })();
+
   /* ---------- tabs & header ---------- */
   var tabsEl = $('tabs');
   var tabInd = document.createElement('span'); tabInd.className = 'tab-ind'; tabInd.setAttribute('aria-hidden', 'true');
