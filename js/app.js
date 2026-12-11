@@ -121,9 +121,9 @@
   function commit() {
     if (!isAdmin) return;
     writeLocal(); dirty = false; updateSaveUI();
-    if (!cloud) { toast('Salvado en este dispositivo'); return; }
+    if (!cloud) { toast('Salvado en este dispositivo'); lockAdmin(); return; }
     pushCloud().then(function (ok) {
-      if (ok) toast('Cambios salvados');
+      if (ok) { toast('Cambios salvados'); lockAdmin(); }
       else { dirty = true; updateSaveUI(); toast('No se pudo salvar en la nube. Intenta de nuevo.'); }
     });
   }
