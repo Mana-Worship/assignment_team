@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maná Assignment Team</title>
+<meta name="description" content="Alineación del equipo de alabanza Maná Worship Music">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="app">
+  <div class="device-wrap">
+    <div class="device">
+      <header class="dev-top">
+        <div class="brandrow">
+          <img class="logo" id="logoImg" alt="Maná Worship Music" width="48" height="50">
+          <div class="brandtxt"><b>Maná Assignment Team</b><small>Alineación del equipo de alabanza</small></div>
+        </div>
+        <nav class="tabs" aria-label="Servicios">
+          <div class="tablist" id="tabs" role="tablist"></div>
+          <div class="addwrap" data-admin hidden>
+            <button id="addService" class="adminbtn" style="padding:8px 14px" aria-haspopup="true" aria-expanded="false">+ Servicio</button>
+            <div class="menu" id="addMenu" hidden>
+              <button data-preset="thu">Noches del Espíritu Santo<small>Jueves por la noche</small></button>
+              <button data-preset="weekend">Fin de semana<small>Servicio de sábado o domingo</small></button>
+              <button data-preset="custom">Otro servicio<small>Escribe el nombre que quieras</small></button>
+            </div>
+          </div>
+        </nav>
+        <div class="top-actions">
+          <span class="sync" id="sync" data-s="connecting"><i></i><span id="syncTxt">Conectando…</span></span>
+          <button id="themeBtn" class="adminbtn iconbtn" type="button" aria-label="Cambiar tema"></button>
+          <button id="adminBtn" class="adminbtn" type="button"></button>
+        </div>
+      </header>
+
+      <div class="dev-body">
+        <section class="svc-head" aria-label="Servicio actual">
+          <div class="svc-fields">
+            <label class="sr" for="svcName">Nombre del servicio</label>
+            <input id="svcName" class="field svc-name" maxlength="48" placeholder="Nombre del servicio" autocomplete="off">
+            <label class="sr" for="svcDate">Fecha</label>
+            <input id="svcDate" class="field svc-date" type="date">
+          </div>
+          <div class="svc-actions">
+            <button id="dupBtn" class="btn" data-admin hidden>Duplicar</button>
+            <button id="delBtn" class="btn danger" data-admin hidden>Eliminar</button>
+            <button id="doneBtn" class="btn primary">Alineación lista</button>
+          </div>
+        </section>
+
+        <section class="palette" id="paletteSec" data-admin hidden aria-label="Instrumentos">
+          <div class="pal-title">Instruments <span>Toca para agregar o arrastra al escenario</span></div>
+          <div class="pal-row" id="palette"></div>
+        </section>
+
+        <main class="work">
+          <div>
+            <div class="stage-scroll"><div class="stage" id="stage" aria-label="Escenario"></div></div>
+                      </div>
+          <aside class="side">
+            <section class="card" id="insp" aria-live="polite"></section>
+            <section class="card">
+              <div class="card-h">Alineación <small id="lineCount"></small></div>
+              <div class="lineup" id="lineup"></div>
+              <div class="roles" id="roles"></div>
+            </section>
+          </aside>
+        </main>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="authModal" hidden role="dialog" aria-modal="true" aria-labelledby="aTitle">
+  <form class="sheet small" id="authForm" autocomplete="off">
+    <div class="sheet-h"><h2 id="aTitle">Admin Access</h2></div>
+    <p>Solo el administrador puede cambiar la alineación. Escribe la clave para editar.</p>
+    <div><label class="sr" for="adminPass">Clave de admin</label><input id="adminPass" class="field" type="password" placeholder="Password" autocomplete="current-password"></div>
+    <div class="err" id="authErr" role="alert"></div>
+    <div class="sheet-actions"><button type="button" class="btn" id="authCancel">Cancelar</button><button type="submit" class="btn primary">Enter</button></div>
+  </form>
+</div>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet">
+    <div class="sheet-h"><h2 id="mTitle">Alineación lista</h2><button id="closeM" class="btn">Cerrar</button></div>
+    <div class="prev-wrap"><div class="prev-load" id="prevLoad">Preparando imagen…</div><img id="preview" alt="Alineación lista para compartir" hidden></div>
+    <div class="sheet-actions">
+      <a id="waBtn" class="btn wa" href="https://wa.me/" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+      <button id="copyBtn" class="btn">Copiar imagen</button>
+      <button id="dlBtn" class="btn">Descargar JPG</button>
+    </div>
+    <p class="hint" id="shareHint"></p>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
