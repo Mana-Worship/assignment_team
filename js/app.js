@@ -542,7 +542,7 @@
     if (!items.length) el.innerHTML = '<p class="muted">Todavía no hay instrumentos en este servicio.</p>';
     else el.innerHTML = items.map(function (i) {
       return '<button type="button" class="lrow' + (i.id === selId ? ' sel' : '') + '" data-id="' + i.id + '">' + bubble(i.type) +
-        '<span class="who"><b class="' + (i.name ? '' : 'none') + '">' + esc(i.name || 'Sin nombre') + '</b><span>' + esc(TYPES[i.type].label) + '</span>' + ((i.vc || i.mo) ? '<span class="nums">' + (i.vc ? '<span class="np voz">Voz' + (i.vl ? ': <b>' + esc(i.vl) + '</b>' : '') + '</span>' : '') + (i.mo ? '<span class="np mon">Monitor' + (i.mn ? ': <b>' + esc(i.mn) + '</b>' : '') + '</span>' : '') + '</span>' : '') + '</span>' +
+        '<span class="who"><b class="' + (i.name ? '' : 'none') + '">' + esc(i.name || 'Sin nombre') + '</b><span>' + esc(TYPES[i.type].label) + '</span>' + ((i.vc || i.mo) ? '<span class="nums">' + (i.vc ? '<span class="np voz">Canal' + (i.vl ? ': <b>' + esc(i.vl) + '</b>' : '') + '</span>' : '') + (i.mo ? '<span class="np mon">Monitor' + (i.mn ? ': <b>' + esc(i.mn) + '</b>' : '') + '</span>' : '') + '</span>' : '') + '</span>' +
         (i.vox && TYPES[i.type].vox !== false ? '<span class="tag">MIC</span>' : '') + (i.multi ? '<span class="tag">MULTI</span>' : '') + (i.tb ? '<span class="tag tb">TB</span>' : '') + '</button>';
     }).join('');
     var multi = cur().items.filter(function (i) { return i.multi; })[0], tbs = cur().items.filter(function (i) { return i.tb; });
