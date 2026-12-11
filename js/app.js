@@ -154,10 +154,14 @@
   }
   $('adminBtn').addEventListener('click', function () {
     if (isAdmin) { lockAdmin(); return; }
-    $('adminPass').value = ''; $('authErr').textContent = ''; $('authModal').hidden = false;
+    $('adminPass').value = ''; $('adminPass').type = 'password'; $('pwEye').classList.remove('on'); $('authErr').textContent = ''; $('authModal').hidden = false;
     setTimeout(function () { $('adminPass').focus(); }, 40);
   });
-  $('authCancel').addEventListener('click', function () { $('authModal').hidden = true; });
+  $('authModal').addEventListener('click', function (e) { if (e.target === $('authModal')) $('authModal').hidden = true; });
+  $('pwEye').addEventListener('click', function () {
+    var inp = $('adminPass'), show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password'; this.setAttribute('aria-pressed', show); this.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); this.classList.toggle('on', show); inp.focus();
+  });
   $('authModal').addEventListener('click', function (e) { if (e.target === $('authModal')) $('authModal').hidden = true; });
   $('authForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -392,7 +396,13 @@
   }
 
   /* ---------- detail & lineup ---------- */
-  function renderInspector() {
+  var fabRm = null;
+  function updateFab() {
+    if (!fabRm) { fabRm = document.createElement('button'); fabRm.type = 'button'; fabRm.id = 'fabRm'; fabRm.className = 'btn danger fab-rm'; fabRm.textContent = 'Quitar del escenario'; fabRm.addEventListener('click', function () { if (selId) removeItem(selId); }); document.body.appendChild(fabRm); }
+    fabRm.hidden = !(isAdmin && selItem());
+  }
+  function renderInspector() { renderInspector0(); updateFab(); }
+  function renderInspector0() {
     var it = selItem();
     if (!it) {
       insp.innerHTML = '<div class="card-h">Detalle</div><p class="muted">' + (isAdmin ? 'Toca un instrumento del escenario para escribir el nombre de la persona y marcar Multitrack o Talkback.' : 'Toca un instrumento del escenario para ver quién lo toca.') + '</p>';
