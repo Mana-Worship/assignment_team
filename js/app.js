@@ -59,6 +59,7 @@
   function nextWeekday(dow) { var d = new Date(); d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7)); return fmtISO(d); }
   function mk(type, name, x, y, extra) { return Object.assign({ id: uid(), type: type, name: name, x: x, y: y, multi: false, tb: false, vox: false, rot: 0 }, extra || {}); }
   var GROUPS = { thu: 'Noches del Espíritu Santo', wknd: 'Fin de semana' }, GORDER = ['thu', 'wknd'];
+  function chans(v) { return String(v == null ? '' : v).replace(/[^0-9,]/g, '').replace(/,{2,}/g, ',').replace(/^,/, '').slice(0, 14); }
   function digits(v) { return String(v == null ? '' : v).replace(/[.,]/g, '').slice(0, 3); }
   function seed() {
     return [
@@ -77,7 +78,7 @@
       var items = Array.isArray(v.items) ? v.items : Object.keys(v.items || {}).map(function (k) { return v.items[k]; });
       var grp = GROUPS[v.group] ? v.group : (/fin|semana|s[aá]bado|domingo/i.test(v.name || '') ? 'wknd' : 'thu');
       out.push({ id: v.id || uid(), group: grp, name: GROUPS[grp], date: v.date || '', items: items.filter(function (i) { return i && TYPES[i.type]; }).map(function (i) {
-        return { id: i.id || uid(), type: i.type, name: i.name || '', x: clamp(+i.x || .5, .05, .95), y: clamp(+i.y || .5, .1, .86), multi: !!i.multi, tb: !!i.tb, vox: !!i.vox, rot: clamp(+i.rot || 0, -180, 180), vc: !!i.vc, vl: digits(i.vl), mo: !!i.mo, mn: digits(i.mn) };
+        return { id: i.id || uid(), type: i.type, name: i.name || '', x: clamp(+i.x || .5, .05, .95), y: clamp(+i.y || .5, .1, .86), multi: !!i.multi, tb: !!i.tb, vox: !!i.vox, rot: clamp(+i.rot || 0, -180, 180), vc: !!i.vc, vl: chans(i.vl), mo: !!i.mo, mn: digits(i.mn) };
       }) });
     });
     GORDER.forEach(function (g) { if (!out.some(function (v) { return v.group === g; })) out.push({ id: uid(), group: g, name: GROUPS[g], date: '', items: [] }); });
@@ -479,14 +480,14 @@
     if (!fabRm) { fabRm = document.createElement('button'); fabRm.type = 'button'; fabRm.id = 'fabRm'; fabRm.className = 'btn danger fab-rm'; fabRm.textContent = 'Quitar del escenario'; fabRm.addEventListener('click', function () { if (selId) removeItem(selId); }); document.body.appendChild(fabRm); }
     fabRm.hidden = !(isAdmin && selItem());
   }
-  function numRow(label, note, swId, inId, on, ph, aria) {
-    return '<div class="switch-row has-num"><div><b>' + label + '</b><small>' + note + '</small></div><div class="sw-right"><input id="' + inId + '" class="num-in" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="' + ph + '" aria-label="' + aria + '" autocomplete="off"><button id="' + swId + '" class="switch" type="button" role="switch" aria-label="' + label + '" aria-checked="' + !!on + '"></button></div></div>';
+  function numRow(label, note, swId, inId, on, ph, aria, multi) {
+    return '<div class="switch-row has-num"><div><b>' + label + '</b><small>' + note + '</small></div><div class="sw-right"><input id="' + inId + '" class="num-in" type="text" ' + (multi ? 'inputmode="decimal" maxlength="14" style="width:92px"' : 'inputmode="numeric" pattern="[0-9]*" maxlength="3"') + ' placeholder="' + ph + '" aria-label="' + aria + '" autocomplete="off"><button id="' + swId + '" class="switch" type="button" role="switch" aria-label="' + label + '" aria-checked="' + !!on + '"></button></div></div>';
   }
-  function wireNum(it, swId, inId, fOn, fNum) {
+  function wireNum(it, swId, inId, fOn, fNum, multi) {
     var sw = $(swId), inp = $(inId); inp.value = it[fNum] || '';
     sw.addEventListener('click', function () { it[fOn] = !it[fOn]; renderLineup(); renderInspector(); save(); });
     inp.addEventListener('input', function () {
-      it[fNum] = digits(inp.value); inp.value = it[fNum];
+      it[fNum] = (multi ? chans : digits)(inp.value); inp.value = it[fNum];
       if (it[fNum] && !it[fOn]) { it[fOn] = true; sw.setAttribute('aria-checked', 'true'); }
       renderLineup(); save();
     });
@@ -502,7 +503,7 @@
     var t = TYPES[it.type];
     if (!isAdmin) {
       insp.innerHTML = '<div class="card-h">Detalle</div><div class="insp-top">' + bubble(it.type) + '<div><b>' + esc(t.label) + '</b></div></div>' +
-        '<div class="ro-name">' + esc(it.name || 'Sin nombre') + (it.mo && it.mn ? '<span class="nb mon">Monitor ' + esc(it.mn) + '</span>' : '') + (it.vc && it.vl ? '<span class="nb voz">Voz ' + esc(it.vl) + '</span>' : '') + '</div>' +
+        '<div class="ro-name">' + esc(it.name || 'Sin nombre') + (it.mo && it.mn ? '<span class="nb mon">Monitor ' + esc(it.mn) + '</span>' : '') + (it.vc && it.vl ? '<span class="nb voz">Canal ' + esc(it.vl) + '</span>' : '') + '</div>' +
         '<div class="chips">' + (t.vox === false ? '' : '<span class="chip' + (it.vox ? '' : ' off') + '">Micrófono' + (it.vox ? '' : ': no') + '</span>') + '<span class="chip' + (it.multi ? '' : ' off') + '">Multitrack' + (it.multi ? '' : ': no') + '</span><span class="chip tb' + (it.tb ? '' : ' off') + '">Talkback' + (it.tb ? '' : ': no') + '</span><span class="chip num' + (it.vc ? '' : ' off') + '">Voz' + (it.vc ? (it.vl ? ' · línea ' + esc(it.vl) : '') : ': no') + '</span><span class="chip num' + (it.mo ? '' : ' off') + '">Monitor' + (it.mo ? (it.mn ? ' · ' + esc(it.mn) : '') : ': no') + '</span></div>';
       return;
     }
@@ -514,7 +515,7 @@
       '<div><label class="lbl" for="nameIn">Nombre de la persona</label><input id="nameIn" class="field" maxlength="18" placeholder="Ej. Fiorella" autocomplete="off"></div>' +
       '<div><label class="lbl" for="rotIn">Girar icono <b id="rotVal"></b></label><div class="rot-row"><button type="button" class="btn" id="rotL" aria-label="Girar a la izquierda">&#8634; 15°</button><input id="rotIn" type="range" min="-180" max="180" step="5" aria-label="Giro del icono"><button type="button" class="btn" id="rotR" aria-label="Girar a la derecha">15° &#8635;</button></div></div>' + (t.vox === false ? '' : '<div class="switch-row"><div><b>Microphone</b><small>Agrega un micrófono con pedestal y brazo, para quien también canta.</small></div><button id="swVox" class="switch" type="button" role="switch" aria-label="Microphone" aria-checked="' + it.vox + '"></button></div>') + '<div class="switch-row"><div><b>Multitrack</b><small>' + esc(multiNote) + '</small></div><button id="swMulti" class="switch" type="button" role="switch" aria-label="Multitrack" aria-checked="' + it.multi + '"' + (t.multi ? '' : ' disabled') + '></button></div>' +
       '<div class="switch-row"><div><b>Talkback</b><small>Quien tiene el talkback en este puesto.</small></div><button id="swTb" class="switch" type="button" role="switch" aria-label="Talkback" aria-checked="' + it.tb + '"></button></div>' +
-      numRow('Voz', 'Canta en este puesto. Escribe su línea.', 'swVc', 'vlIn', it.vc, 'Línea', 'Número de línea de voz') +
+      numRow('Canal', 'Línea a la consola. Varios: 9,10', 'swVc', 'vlIn', it.vc, 'Canal', 'Canal o canales a la consola', true) +
       numRow('Monitor', 'Usa monitor. Escribe el número.', 'swMo', 'mnIn', it.mo, 'Monitor', 'Número de monitor') +
       '<button id="rmBtn" type="button" class="btn danger wide">Quitar del escenario</button>';
     var inp = $('nameIn'); inp.value = it.name;
@@ -532,7 +533,7 @@
     $('rotL').addEventListener('click', function () { setRot((it.rot || 0) - 15); });
     $('rotR').addEventListener('click', function () { setRot((it.rot || 0) + 15); });
     var sv = $('swVox'); if (sv) sv.addEventListener('click', function () { it.vox = !it.vox; refreshNodes(); renderLineup(); renderInspector(); save(); });
-    wireNum(it, 'swVc', 'vlIn', 'vc', 'vl'); wireNum(it, 'swMo', 'mnIn', 'mo', 'mn');
+    wireNum(it, 'swVc', 'vlIn', 'vc', 'vl', true); wireNum(it, 'swMo', 'mnIn', 'mo', 'mn');
     $('rmBtn').addEventListener('click', function () { removeItem(it.id); });
   }
   function renderLineup() {
@@ -587,7 +588,7 @@
     if (multi) lines.push(['Multitrack', who(multi)]);
     if (tbs.length) lines.push(['Talkback', tbs.map(who).join(', ')]);
     var vz = svc.items.filter(function (i) { return i.vc; }), mn = svc.items.filter(function (i) { return i.mo; });
-    if (vz.length) lines.push(['Voz', vz.map(function (i) { return who(i) + (i.vl ? ' · L' + i.vl : ''); }).join(', ')]);
+    if (vz.length) lines.push(['Canal', vz.map(function (i) { return who(i) + (i.vl ? ' · ' + i.vl : ''); }).join(', ')]);
     if (mn.length) lines.push(['Monitor', mn.map(function (i) { return who(i) + (i.mn ? ' · ' + i.mn : ''); }).join(', ')]);
     var footH = lines.length ? 50 + lines.length * 58 : 44;
     var H = hdr + gap + sh + footH;
@@ -660,7 +661,7 @@
       }
       if (it.multi) pill('MULTI', 'rgba(40,190,110,.18)', '#4cae7c', '#12703f');
       if (it.tb) pill('TALKBACK', 'rgba(120,90,230,.14)', '#9a89e8', '#5a3fc0');
-      var nl = (it.vc ? 'V' + (it.vl || '') : '') + (it.vc && it.mo ? '  ·  ' : '') + (it.mo ? 'M' + (it.mn || '') : '');
+      var nl = (it.vc ? 'C' + (it.vl || '') : '') + (it.vc && it.mo ? '  ·  ' : '') + (it.mo ? 'M' + (it.mn || '') : '');
       if (nl) { ctx.font = '700 ' + Math.round(sw * .0125) + 'px ' + BODY; ctx.fillStyle = '#2a3a9a'; ctx.textAlign = 'center'; ctx.fillText(nl, cx, cy + h / 2 + sw * .004 + fsz * .88 + sw * .019 + pc * sw * .028); }
     });
     /* footer */
