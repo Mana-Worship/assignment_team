@@ -601,3 +601,4 @@ html[data-theme="dark"] #doneBtn.btn.primary { color: #ffb067 !important; backgr
 /* Canal instrumento pills (blue) */
 .lrow .who span.nums .np.ins, .nb.ins { color: #2a4fb8; background: rgba(70, 110, 240, 0.12); border: 1px solid #8aa4ee; }
 html[data-theme="dark"] .lrow .who span.nums .np.ins, html[data-theme="dark"] .nb.ins { color: #9fbcff; background: rgba(90, 130, 255, 0.13); border-color: #4a5fa3; }
+.lrow .who span.nums .np.tg { font-weight: 800; letter-spacing: 0.06em; font-size: 10.5px; }
