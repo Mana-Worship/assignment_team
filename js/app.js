@@ -78,7 +78,7 @@
       var items = Array.isArray(v.items) ? v.items : Object.keys(v.items || {}).map(function (k) { return v.items[k]; });
       var grp = GROUPS[v.group] ? v.group : (/fin|semana|s[aá]bado|domingo/i.test(v.name || '') ? 'wknd' : 'thu');
       out.push({ id: v.id || uid(), group: grp, name: GROUPS[grp], date: v.date || '', items: items.filter(function (i) { return i && TYPES[i.type]; }).map(function (i) {
-        return { id: i.id || uid(), type: i.type, name: i.name || '', x: clamp(+i.x || .5, .05, .95), y: clamp(+i.y || .5, .1, .86), multi: !!i.multi, tb: !!i.tb, vox: !!i.vox, rot: clamp(+i.rot || 0, -180, 180), vc: !!i.vc, vl: chans(i.vl), mo: !!i.mo, mn: digits(i.mn) };
+        return { id: i.id || uid(), type: i.type, name: i.name || '', x: clamp(+i.x || .5, .05, .95), y: clamp(+i.y || .5, .1, .86), multi: !!i.multi, tb: !!i.tb, vox: !!i.vox, rot: clamp(+i.rot || 0, -180, 180), ic: !!i.ic, il: chans(i.il), vc: !!i.vc, vl: chans(i.vl), mo: !!i.mo, mn: digits(i.mn) };
       }) });
     });
     GORDER.forEach(function (g) { if (!out.some(function (v) { return v.group === g; })) out.push({ id: uid(), group: g, name: GROUPS[g], date: '', items: [] }); });
@@ -503,7 +503,7 @@
     var t = TYPES[it.type];
     if (!isAdmin) {
       insp.innerHTML = '<div class="card-h">Detalle</div><div class="insp-top">' + bubble(it.type) + '<div><b>' + esc(t.label) + '</b></div></div>' +
-        '<div class="ro-name">' + esc(it.name || 'Sin nombre') + (it.mo && it.mn ? '<span class="nb mon">Monitor ' + esc(it.mn) + '</span>' : '') + (it.vc && it.vl ? '<span class="nb voz">Canal ' + esc(it.vl) + '</span>' : '') + '</div>' +
+        '<div class="ro-name">' + esc(it.name || 'Sin nombre') + (it.mo && it.mn ? '<span class="nb mon">Monitor ' + esc(it.mn) + '</span>' : '') + (it.vc && it.vl ? '<span class="nb voz">CH Voice ' + esc(it.vl) + '</span>' : '') + (it.ic && it.il ? '<span class="nb ins">CH Instrument ' + esc(it.il) + '</span>' : '') + '</div>' +
         '<div class="chips">' + (t.vox === false ? '' : '<span class="chip' + (it.vox ? '' : ' off') + '">Micrófono' + (it.vox ? '' : ': no') + '</span>') + '<span class="chip' + (it.multi ? '' : ' off') + '">Multitrack' + (it.multi ? '' : ': no') + '</span><span class="chip tb' + (it.tb ? '' : ' off') + '">Talkback' + (it.tb ? '' : ': no') + '</span><span class="chip num' + (it.vc ? '' : ' off') + '">Voz' + (it.vc ? (it.vl ? ' · línea ' + esc(it.vl) : '') : ': no') + '</span><span class="chip num' + (it.mo ? '' : ' off') + '">Monitor' + (it.mo ? (it.mn ? ' · ' + esc(it.mn) : '') : ': no') + '</span></div>';
       return;
     }
@@ -515,7 +515,8 @@
       '<div><label class="lbl" for="nameIn">Nombre de la persona</label><input id="nameIn" class="field" maxlength="18" placeholder="Ej. Fiorella" autocomplete="off"></div>' +
       '<div><label class="lbl" for="rotIn">Girar icono <b id="rotVal"></b></label><div class="rot-row"><button type="button" class="btn" id="rotL" aria-label="Girar a la izquierda">&#8634; 15°</button><input id="rotIn" type="range" min="-180" max="180" step="5" aria-label="Giro del icono"><button type="button" class="btn" id="rotR" aria-label="Girar a la derecha">15° &#8635;</button></div></div>' + (t.vox === false ? '' : '<div class="switch-row"><div><b>Microphone</b><small>Agrega un micrófono con pedestal y brazo, para quien también canta.</small></div><button id="swVox" class="switch" type="button" role="switch" aria-label="Microphone" aria-checked="' + it.vox + '"></button></div>') + '<div class="switch-row"><div><b>Multitrack</b><small>' + esc(multiNote) + '</small></div><button id="swMulti" class="switch" type="button" role="switch" aria-label="Multitrack" aria-checked="' + it.multi + '"' + (t.multi ? '' : ' disabled') + '></button></div>' +
       '<div class="switch-row"><div><b>Talkback</b><small>Quien tiene el talkback en este puesto.</small></div><button id="swTb" class="switch" type="button" role="switch" aria-label="Talkback" aria-checked="' + it.tb + '"></button></div>' +
-      numRow('Canal', 'Línea a la consola. Varios: 9,10', 'swVc', 'vlIn', it.vc, 'Canal', 'Canal o canales a la consola', true) +
+      numRow('CH Instrument', 'Línea a la consola. Varios: 9,10', 'swIc', 'ilIn', it.ic, 'CH', 'Canal o canales del instrumento', true) +
+      numRow('CH Voice', 'Línea a la consola. Varios: 9,10', 'swVc', 'vlIn', it.vc, 'CH', 'Canal o canales de la voz', true) +
       numRow('Monitor', 'Usa monitor. Escribe el número.', 'swMo', 'mnIn', it.mo, 'Monitor', 'Número de monitor') +
       '<button id="rmBtn" type="button" class="btn danger wide">Quitar del escenario</button>';
     var inp = $('nameIn'); inp.value = it.name;
@@ -533,7 +534,7 @@
     $('rotL').addEventListener('click', function () { setRot((it.rot || 0) - 15); });
     $('rotR').addEventListener('click', function () { setRot((it.rot || 0) + 15); });
     var sv = $('swVox'); if (sv) sv.addEventListener('click', function () { it.vox = !it.vox; refreshNodes(); renderLineup(); renderInspector(); save(); });
-    wireNum(it, 'swVc', 'vlIn', 'vc', 'vl', true); wireNum(it, 'swMo', 'mnIn', 'mo', 'mn');
+    wireNum(it, 'swIc', 'ilIn', 'ic', 'il', true); wireNum(it, 'swVc', 'vlIn', 'vc', 'vl', true); wireNum(it, 'swMo', 'mnIn', 'mo', 'mn');
     $('rmBtn').addEventListener('click', function () { removeItem(it.id); });
   }
   function renderLineup() {
@@ -543,12 +544,12 @@
     if (!items.length) el.innerHTML = '<p class="muted">Todavía no hay instrumentos en este servicio.</p>';
     else el.innerHTML = items.map(function (i) {
       return '<button type="button" class="lrow' + (i.id === selId ? ' sel' : '') + '" data-id="' + i.id + '">' + bubble(i.type) +
-        '<span class="who"><b class="' + (i.name ? '' : 'none') + '">' + esc(i.name || 'Sin nombre') + '</b><span>' + esc(TYPES[i.type].label) + '</span>' + ((i.vc || i.mo) ? '<span class="nums">' + (i.vc ? '<span class="np voz">Canal' + (i.vl ? ': <b>' + esc(i.vl) + '</b>' : '') + '</span>' : '') + (i.mo ? '<span class="np mon">Monitor' + (i.mn ? ': <b>' + esc(i.mn) + '</b>' : '') + '</span>' : '') + '</span>' : '') + '</span>' +
+        '<span class="who"><b class="' + (i.name ? '' : 'none') + '">' + esc(i.name || 'Sin nombre') + '</b><span>' + esc(TYPES[i.type].label) + '</span>' + ((i.ic || i.vc || i.mo) ? '<span class="nums">' + (i.ic ? '<span class="np ins">CH Instrument' + (i.il ? ': <b>' + esc(i.il) + '</b>' : '') + '</span>' : '') + (i.vc ? '<span class="np voz">CH Voice' + (i.vl ? ': <b>' + esc(i.vl) + '</b>' : '') + '</span>' : '') + (i.mo ? '<span class="np mon">Monitor' + (i.mn ? ': <b>' + esc(i.mn) + '</b>' : '') + '</span>' : '') + '</span>' : '') + '</span>' +
         (i.vox && TYPES[i.type].vox !== false ? '<span class="tag">MIC</span>' : '') + (i.multi ? '<span class="tag">MULTI</span>' : '') + (i.tb ? '<span class="tag tb">TB</span>' : '') + '</button>';
     }).join('');
     var multi = cur().items.filter(function (i) { return i.multi; })[0], tbs = cur().items.filter(function (i) { return i.tb; });
-    var voz = cur().items.filter(function (i) { return i.vc; }), mons = cur().items.filter(function (i) { return i.mo; });
-    $('roles').innerHTML = '<div><b>Multitrack:</b> ' + (multi ? esc(who(multi)) : 'sin asignar') + '</div><div><b>Talkback:</b> ' + (tbs.length ? tbs.map(function (i) { return esc(who(i)); }).join(', ') : 'sin asignar') + '</div>' + (voz.length ? '<div><b>Voz:</b> ' + voz.map(function (i) { return esc(who(i) + (i.vl ? ' · L' + i.vl : '')); }).join(', ') + '</div>' : '') + (mons.length ? '<div><b>Monitor:</b> ' + mons.map(function (i) { return esc(who(i) + (i.mn ? ' · ' + i.mn : '')); }).join(', ') + '</div>' : '');
+    var ins = cur().items.filter(function (i) { return i.ic; }), voz = cur().items.filter(function (i) { return i.vc; }), mons = cur().items.filter(function (i) { return i.mo; });
+    $('roles').innerHTML = '<div><b>Multitrack:</b> ' + (multi ? esc(who(multi)) : 'sin asignar') + '</div><div><b>Talkback:</b> ' + (tbs.length ? tbs.map(function (i) { return esc(who(i)); }).join(', ') : 'sin asignar') + '</div>' + (ins.length ? '<div><b>CH Instrument:</b> ' + ins.map(function (i) { return esc(who(i) + (i.il ? ' · ' + i.il : '')); }).join(', ') + '</div>' : '') + (voz.length ? '<div><b>CH Voice:</b> ' + voz.map(function (i) { return esc(who(i) + (i.vl ? ' · ' + i.vl : '')); }).join(', ') + '</div>' : '') + (mons.length ? '<div><b>Monitor:</b> ' + mons.map(function (i) { return esc(who(i) + (i.mn ? ' · ' + i.mn : '')); }).join(', ') + '</div>' : '');
   }
   $('lineup').addEventListener('click', function (e) { var r = e.target.closest('.lrow'); if (r) select(r.dataset.id); });
 
@@ -587,8 +588,9 @@
     var lines = [];
     if (multi) lines.push(['Multitrack', who(multi)]);
     if (tbs.length) lines.push(['Talkback', tbs.map(who).join(', ')]);
-    var vz = svc.items.filter(function (i) { return i.vc; }), mn = svc.items.filter(function (i) { return i.mo; });
-    if (vz.length) lines.push(['Canal', vz.map(function (i) { return who(i) + (i.vl ? ' · ' + i.vl : ''); }).join(', ')]);
+    var ci = svc.items.filter(function (i) { return i.ic; }), vz = svc.items.filter(function (i) { return i.vc; }), mn = svc.items.filter(function (i) { return i.mo; });
+    if (ci.length) lines.push(['CH Instrument', ci.map(function (i) { return who(i) + (i.il ? ' · ' + i.il : ''); }).join(', ')]);
+    if (vz.length) lines.push(['CH Voice', vz.map(function (i) { return who(i) + (i.vl ? ' · ' + i.vl : ''); }).join(', ')]);
     if (mn.length) lines.push(['Monitor', mn.map(function (i) { return who(i) + (i.mn ? ' · ' + i.mn : ''); }).join(', ')]);
     var footH = lines.length ? 50 + lines.length * 58 : 44;
     var H = hdr + gap + sh + footH;
@@ -661,7 +663,7 @@
       }
       if (it.multi) pill('MULTI', 'rgba(40,190,110,.18)', '#4cae7c', '#12703f');
       if (it.tb) pill('TALKBACK', 'rgba(120,90,230,.14)', '#9a89e8', '#5a3fc0');
-      var nl = (it.vc ? 'C' + (it.vl || '') : '') + (it.vc && it.mo ? '  ·  ' : '') + (it.mo ? 'M' + (it.mn || '') : '');
+      var nl = [it.ic ? 'I' + (it.il || '') : '', it.vc ? 'V' + (it.vl || '') : '', it.mo ? 'M' + (it.mn || '') : ''].filter(Boolean).join('  ·  ');
       if (nl) { ctx.font = '700 ' + Math.round(sw * .0125) + 'px ' + BODY; ctx.fillStyle = '#2a3a9a'; ctx.textAlign = 'center'; ctx.fillText(nl, cx, cy + h / 2 + sw * .004 + fsz * .88 + sw * .019 + pc * sw * .028); }
     });
     /* footer */
